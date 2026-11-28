@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MedCompanion</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>MedCompanion</h1>
+      <button id="header-theme-btn" class="btn btn-secondary" type="button">
+        🌙 Dark
+      </button>
+    </header>
+
+    <main id="app-main" class="app-main" tabindex="-1"></main>
+
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Main navigation" hidden>
+      <a href="#/today" data-nav-route="today" class="nav-item">Today</a>
+      <a href="#/medicines" data-nav-route="medicines" class="nav-item">Meds</a>
+      <a href="#/add" data-nav-route="add" class="nav-item">+ Add</a>
+      <a href="#/assistant" data-nav-route="assistant" class="nav-item">Help</a>
+      <a href="#/profile" data-nav-route="profile" class="nav-item">Profile</a>
+    </nav>
+
+    <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">Confirm</h2>
+      <p id="confirm-message"></p>
+      <div class="action-row">
+        <button id="confirm-ok" type="button" class="btn btn-danger">Confirm</button>
+        <button id="confirm-cancel" type="button" class="btn btn-secondary">Cancel</button>
+      </div>
+    </dialog>
+
+    <div id="app-toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
