@@ -23,7 +23,7 @@ flowchart LR
   subgraph Cloud["Cloud Services"]
     Auth["Firebase Auth\n(Email / Password)"]
     FS["Cloud Firestore\n(IndexedDB Persistence)"]
-    Gemini["Gemini API\n(gemini-3.8-flash)"]
+    Gemini["Gemini API\n(gemini-flash-lite-latest)"]
   end
 
   Native <--> Bridge

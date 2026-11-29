@@ -12,19 +12,20 @@ Elderly patients managing multiple daily prescriptions (blood pressure, diabetes
 ## Feature Mapping (MicroLand Requirements)
 | Requirement | Implementation |
 | --- | --- |
-| **Biometric Login** | `BiometricPrompt` (`BIOMETRIC_STRONG \| DEVICE_CREDENTIAL`) on launch & after 60s background timeout, with Caregiver Lock toggle (`Native.getLockEnabled` / `setLockEnabled`). |
-| **Offline Cache** | Firestore `enableIndexedDbPersistence` + in-memory cache + `AlarmManager` / `SharedPreferences` reminder & pending-log queue (`window.onNativeLogs`). |
-| **Push / Local Notifications** | Exact daily `AlarmManager.setExactAndAllowWhileIdle` alarms with **Taken / Snooze 10 min / Skip** actions, 30-min `MissedDoseWorker`, 9 AM refill alerts, `BOOT_COMPLETED` rescheduling, and Firebase Cloud Messaging (`firebase-messaging`). |
-| **Dark / Light Theme** | CSS variables (`localStorage`) synced with native status/navigation bars via `Native.setTheme(mode)`. |
+| **Biometric Caregiver Lock** | `BiometricPrompt` (`BIOMETRIC_STRONG \| DEVICE_CREDENTIAL`) on launch & after 60s background timeout, with Caregiver Lock toggle (`Native.getLockEnabled` / `setLockEnabled`). |
+| **Offline Cache & Local Alarms** | Firestore `enableIndexedDbPersistence` + in-memory cache + `AlarmManager` / `SharedPreferences` reminder & pending-log queue (`window.onNativeLogs`), supporting offline **Taken** logging. |
+| **Dose Reminders & Missed-Dose Alerts** | Exact daily `AlarmManager.setExactAndAllowWhileIdle` alarms with **Taken / Snooze 10 min / Skip** actions, 30-min `MissedDoseWorker`, `BOOT_COMPLETED` rescheduling, and Firebase Cloud Messaging (`firebase-messaging`). |
+| **Refill Reminders** | Low-stock refill alerts scheduled at a user-set time in **Profile → Timing** (default `9:00 AM`) via `Native.setRefillSettings`. |
+| **Light / Dark Theme** | CSS design tokens (`localStorage`) toggled from **Profile → Appearance** and synced with native status/navigation bars via `Native.setTheme(mode)`. |
 | **Voice Input** | Android `SpeechRecognizer` with partial results + `"Listening…"` overlay (`Native.startVoice`), `webkitSpeechRecognition` browser fallback, and `"add …"` voice command parsing. |
-| **Agentic AI with User Approval** | Bounded 2-step Gemini (`gemini-3.8-flash` + `gemini-3.8-flash-lite` fallback) planner returning structured JSON; **nothing saves until the user taps "Approve selected"**. |
+| **Agentic AI Assistant** | Bounded Gemini (`gemini-flash-lite-latest` + `gemini-flash-latest` fallback) planner returning structured JSON; **user approval required ("Approve selected") before any add/reminder action**; medicine suggestions are **read-only information with no dosing**. |
 | **Web Interface** | Plain HTML/CSS/vanilla JS ES modules (`app/src/main/assets/web/`) also deployable to Firebase Hosting. |
 | **Backend + DB** | Firebase Authentication (Email/Password) + Cloud Firestore (`users/{uid}/medicines`, `users/{uid}/doseLogs`). |
 
 ## Tech Stack
 - **Native Android:** Kotlin, `FragmentActivity`, `WebView` + `WebViewAssetLoader`, `androidx.biometric`, `androidx.work`, `AlarmManager`, `SpeechRecognizer`, `ConnectivityManager`, `firebase-messaging`.
-- **Web Layer:** HTML5, CSS3 (custom properties), Vanilla JS ES Modules (no build tools), Canvas 2D chart, Firebase JS SDK v10 CDN.
-- **AI:** Gemini REST API (`gemini-3.8-flash` / `gemini-3.8-flash-lite`).
+- **Web Layer:** HTML5, CSS3 (design tokens), Vanilla JS ES Modules (no build tools), Canvas 2D chart, Firebase JS SDK v10 CDN.
+- **AI:** Gemini REST API (`gemini-flash-lite-latest` / `gemini-flash-latest`).
 
 ## Setup Steps
 1. **Firebase Project:**

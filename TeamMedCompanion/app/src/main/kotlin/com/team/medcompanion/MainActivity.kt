@@ -19,6 +19,7 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -48,6 +49,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * Single-activity host for MedCompanion's full-screen WebView.
@@ -68,6 +70,7 @@ class MainActivity : FragmentActivity() {
   private lateinit var connectivityManager: ConnectivityManager
 
   private var speechRecognizer: SpeechRecognizer? = null
+  private var isVoiceListening = false
   private var pendingVoiceFieldId: String? = null
   private var pendingOpenRoute: String? = null
   private var isUnlocked = false
@@ -89,7 +92,7 @@ class MainActivity : FragmentActivity() {
         if (granted) {
           beginSpeechRecognizer(fieldId)
         } else {
-          deliverVoiceError(fieldId, "Microphone permission is required for voice input.")
+          deliverVoiceError(fieldId, "Microphone permission is needed. Enable it in Settings.")
         }
       }
     }
@@ -227,8 +230,8 @@ class MainActivity : FragmentActivity() {
 
   fun applySystemBarTheme(mode: String) {
     val isDark = mode == "dark"
-    val bgColor = if (isDark) Color.parseColor("#0B0F14") else Color.WHITE
-    val fgColor = if (isDark) Color.parseColor("#F9FAFB") else Color.parseColor("#111827")
+    val bgColor = if (isDark) Color.parseColor("#0F1419") else Color.parseColor("#F6F8FA")
+    val fgColor = if (isDark) Color.parseColor("#EEF2F6") else Color.parseColor("#111827")
 
     rootContainer.setBackgroundColor(bgColor)
     lockOverlay.setBackgroundColor(bgColor)
@@ -244,6 +247,11 @@ class MainActivity : FragmentActivity() {
         }
       }
     }
+
+    @Suppress("DEPRECATION")
+    window.statusBarColor = bgColor
+    @Suppress("DEPRECATION")
+    window.navigationBarColor = bgColor
 
     val controller = WindowCompat.getInsetsController(window, window.decorView)
     controller.isAppearanceLightStatusBars = !isDark
@@ -415,6 +423,16 @@ class MainActivity : FragmentActivity() {
         visibility = View.GONE
 
         addView(
+          ImageView(this@MainActivity).apply {
+            setImageResource(R.mipmap.ic_launcher_round)
+            val size = dp(80)
+            layoutParams = LinearLayout.LayoutParams(size, size).apply {
+              bottomMargin = dp(20)
+            }
+          },
+        )
+
+        addView(
           TextView(this@MainActivity).apply {
             text = "MedCompanion Locked"
             textSize = 28f
@@ -428,7 +446,7 @@ class MainActivity : FragmentActivity() {
             text = "Verify your identity to view your medicines."
             textSize = 18f
             gravity = Gravity.CENTER
-            setPadding(0, dp(14), 0, dp(24))
+            setPadding(0, dp(12), 0, dp(28))
           }
         addView(lockStatusText)
 
@@ -437,8 +455,11 @@ class MainActivity : FragmentActivity() {
             text = "Unlock"
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#0F766E"))
             minHeight = dp(56)
-            setPadding(dp(28), dp(14), dp(28), dp(14))
+            minWidth = dp(200)
+            setPadding(dp(32), dp(14), dp(32), dp(14))
             setOnClickListener { handleUnlockButtonClick() }
           },
         )
@@ -624,23 +645,29 @@ class MainActivity : FragmentActivity() {
   }
 
   fun startVoiceRecognition(fieldId: String) {
-    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-      deliverVoiceError(fieldId, "Speech recognition is not available on this device.")
-      return
+    runOnUiThread {
+      if (isVoiceListening) {
+        return@runOnUiThread
+      }
+      if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+        deliverVoiceError(fieldId, "Voice recognition is not available on this device")
+        return@runOnUiThread
+      }
+      if (
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+          PackageManager.PERMISSION_GRANTED
+      ) {
+        pendingVoiceFieldId = fieldId
+        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        return@runOnUiThread
+      }
+      beginSpeechRecognizer(fieldId)
     }
-    if (
-      ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
-        PackageManager.PERMISSION_GRANTED
-    ) {
-      pendingVoiceFieldId = fieldId
-      audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-      return
-    }
-    beginSpeechRecognizer(fieldId)
   }
 
   private fun beginSpeechRecognizer(fieldId: String) {
     releaseSpeechRecognizer()
+    isVoiceListening = true
     pendingVoiceFieldId = fieldId
     voicePartialText.text = "Speak clearly now"
     voiceOverlay.visibility = View.VISIBLE
@@ -673,25 +700,27 @@ class MainActivity : FragmentActivity() {
           if (text.isNotBlank()) {
             deliverVoiceResult(fieldId, text)
           } else {
-            deliverVoiceError(fieldId, "No speech detected. Please try again.")
+            deliverVoiceError(fieldId, "Didn't catch that, please try again")
           }
         }
 
         override fun onError(error: Int) {
+          Log.d("Voice", "SpeechRecognizer.onError code=$error")
           pendingVoiceFieldId = null
           voiceOverlay.visibility = View.GONE
           releaseSpeechRecognizer()
           val msg =
             when (error) {
-              SpeechRecognizer.ERROR_AUDIO -> "Audio recording error."
-              SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                "Microphone permission is required."
               SpeechRecognizer.ERROR_NETWORK,
-              SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Network error during speech recognition."
-              SpeechRecognizer.ERROR_NO_MATCH -> "No speech recognized. Please try again."
-              SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech heard. Please try again."
-              SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech recognizer is busy. Try again."
-              else -> "Voice input failed (error $error)."
+              SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "No internet for voice recognition"
+              SpeechRecognizer.ERROR_NO_MATCH,
+              SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch that, please try again"
+              SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission needed"
+              SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Voice is busy, try again"
+              SpeechRecognizer.ERROR_CLIENT,
+              SpeechRecognizer.ERROR_SERVER,
+              SpeechRecognizer.ERROR_AUDIO -> "Voice service error (code $error)"
+              else -> "Voice service error (code $error)"
             }
           deliverVoiceError(fieldId, msg)
         }
@@ -704,11 +733,14 @@ class MainActivity : FragmentActivity() {
       Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
       }
     recognizer.startListening(intent)
   }
 
   private fun releaseSpeechRecognizer() {
+    isVoiceListening = false
     runCatching { speechRecognizer?.destroy() }
     speechRecognizer = null
   }

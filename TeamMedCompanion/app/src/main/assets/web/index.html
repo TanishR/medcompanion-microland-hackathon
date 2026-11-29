@@ -2,34 +2,56 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>MedCompanion</title>
-    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/animations.css" />
+    <link rel="stylesheet" href="css/pages.css" />
   </head>
   <body>
-    <header class="app-header">
-      <h1>MedCompanion</h1>
-      <button id="header-theme-btn" class="btn btn-secondary" type="button">
-        🌙 Dark
-      </button>
+    <div id="svg-sprite-host" hidden></div>
+
+    <header id="app-header" class="app-header">
+      <div class="brand-inline">
+        <svg class="icon" style="width:28px;height:28px" aria-hidden="true"><use href="#icon-brand"/></svg>
+        <h1>MedCompanion</h1>
+      </div>
     </header>
 
     <main id="app-main" class="app-main" tabindex="-1"></main>
 
     <nav id="bottom-nav" class="bottom-nav" aria-label="Main navigation" hidden>
-      <a href="#/today" data-nav-route="today" class="nav-item">Today</a>
-      <a href="#/medicines" data-nav-route="medicines" class="nav-item">Meds</a>
-      <a href="#/add" data-nav-route="add" class="nav-item">+ Add</a>
-      <a href="#/assistant" data-nav-route="assistant" class="nav-item">Help</a>
-      <a href="#/profile" data-nav-route="profile" class="nav-item">Profile</a>
+      <div id="nav-pill" class="nav-pill" aria-hidden="true"></div>
+      <a href="#/today" data-nav-route="today" class="nav-item">
+        <svg class="icon" aria-hidden="true"><use href="#icon-today"/></svg>
+        <span>Today</span>
+      </a>
+      <a href="#/medicines" data-nav-route="medicines" class="nav-item">
+        <svg class="icon" aria-hidden="true"><use href="#icon-meds"/></svg>
+        <span>Meds</span>
+      </a>
+      <a href="#/add" data-nav-route="add" class="nav-item">
+        <svg class="icon" aria-hidden="true"><use href="#icon-add"/></svg>
+        <span>Add</span>
+      </a>
+      <a href="#/assistant" data-nav-route="assistant" class="nav-item">
+        <svg class="icon" aria-hidden="true"><use href="#icon-assistant"/></svg>
+        <span>AI</span>
+      </a>
+      <a href="#/profile" data-nav-route="profile" class="nav-item">
+        <svg class="icon" aria-hidden="true"><use href="#icon-profile"/></svg>
+        <span>Profile</span>
+      </a>
     </nav>
 
     <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
       <h2 id="confirm-title">Confirm</h2>
-      <p id="confirm-message"></p>
+      <p id="confirm-message" class="muted" style="margin-top:8px"></p>
       <div class="action-row">
         <button id="confirm-ok" type="button" class="btn btn-danger">Confirm</button>
-        <button id="confirm-cancel" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="confirm-cancel" type="button" class="btn btn-tonal">Cancel</button>
       </div>
     </dialog>
 

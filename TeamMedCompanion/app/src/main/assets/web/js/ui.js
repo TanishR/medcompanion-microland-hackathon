@@ -18,6 +18,10 @@ import {
 } from "./db.js";
 import { navigate } from "./router.js";
 
+function svgIcon(id, cls = "") {
+  return `<svg class="icon ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+}
+
 function esc(str) {
   const div = document.createElement("div");
   div.textContent = str ?? "";
@@ -56,13 +60,27 @@ window.onVoiceError = (_fieldId, message) => {
   showToast(message || "Voice input failed. Please try again.");
 };
 
-function triggerVoice(fieldId) {
+window.onVoiceResult = (field, text) => {
+  if (!text) return;
+  const targetId =
+    field === "name" ? "med-name" : field === "notes" ? "med-notes" : field === "assistant" ? "assistant-prompt" : null;
+  const input = targetId ? document.getElementById(targetId) : null;
+  if (input) {
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+};
+
+function triggerVoice(fieldId, btnEl = null) {
+  if (btnEl) btnEl.classList.add("listening");
   if (typeof window.Native?.startVoice === "function") {
     window.Native.startVoice(fieldId);
+    setTimeout(() => btnEl?.classList.remove("listening"), 4500);
     return;
   }
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
+    btnEl?.classList.remove("listening");
     window.onVoiceError(fieldId, "Voice input is not supported in this browser.");
     return;
   }
@@ -70,29 +88,39 @@ function triggerVoice(fieldId) {
   rec.lang = "en-US";
   rec.interimResults = false;
   rec.onresult = (evt) => {
+    btnEl?.classList.remove("listening");
     const transcript = evt.results?.[0]?.[0]?.transcript;
     if (transcript && typeof window.onVoiceResult === "function") {
       window.onVoiceResult(fieldId, transcript);
     }
   };
   rec.onerror = (evt) => {
+    btnEl?.classList.remove("listening");
     window.onVoiceError(fieldId, `Voice error: ${evt?.error || "unavailable"}`);
   };
+  rec.onend = () => btnEl?.classList.remove("listening");
   rec.start();
   showToast("Listening…");
 }
 
 export function applyTheme(mode) {
   const resolved = mode === "dark" ? "dark" : "light";
-  document.documentElement.setAttribute("data-theme", resolved);
+  const root = document.documentElement;
+  root.classList.add("theme-transition");
+  root.setAttribute("data-theme", resolved);
   localStorage.setItem("medcompanion_theme", resolved);
   if (window.Native && typeof window.Native.setTheme === "function") {
     window.Native.setTheme(resolved);
   }
   const headerBtn = document.getElementById("header-theme-btn");
   if (headerBtn) {
-    headerBtn.textContent = resolved === "dark" ? "☀️ Light" : "🌙 Dark";
+    headerBtn.innerHTML =
+      resolved === "dark"
+        ? `${svgIcon("icon-sun")}<span>Light</span>`
+        : `${svgIcon("icon-moon")}<span>Dark</span>`;
   }
+  clearTimeout(root._themeTimer);
+  root._themeTimer = setTimeout(() => root.classList.remove("theme-transition"), 160);
 }
 
 export function getSavedTheme() {
@@ -138,14 +166,17 @@ export function hasCompletedOnboarding() {
 export function renderOnboarding(container, onDone) {
   const slides = [
     {
+      icon: "icon-brand",
       title: "Welcome to MedCompanion",
       body: "Keep track of your daily medicines, dosages, and stock levels in one calm, easy-to-read place—online or offline.",
     },
     {
+      icon: "icon-today",
       title: "Reminders & Your Control",
       body: "Get timely reminders with Taken, Snooze, and Skip buttons. Our AI assistant suggests plans, but nothing is ever saved without your approval.",
     },
     {
+      icon: "icon-lock",
       title: "Private & Protected",
       body: "Your medication list is protected by your personal account and your device's fingerprint or PIN lock.",
     },
@@ -156,14 +187,17 @@ export function renderOnboarding(container, onDone) {
     const slide = slides[idx];
     const isLast = idx === slides.length - 1;
     container.innerHTML = `
-      <section class="card stack" aria-labelledby="onboard-title">
+      <section class="card stack onboarding-slide page-enter" aria-labelledby="onboard-title">
         <div class="onboarding-dots" aria-hidden="true">
           ${slides.map((_, i) => `<span class="dot ${i === idx ? "active" : ""}"></span>`).join("")}
         </div>
-        <h2 id="onboard-title">${esc(slide.title)}</h2>
-        <p>${esc(slide.body)}</p>
-        <div class="action-row">
-          <button type="button" id="onboard-skip" class="btn btn-secondary">Skip</button>
+        ${svgIcon(slide.icon, "onboarding-illustration")}
+        <div class="stack-sm">
+          <h2 id="onboard-title">${esc(slide.title)}</h2>
+          <p class="muted">${esc(slide.body)}</p>
+        </div>
+        <div class="action-row" style="width:100%">
+          <button type="button" id="onboard-skip" class="btn btn-tonal">Skip</button>
           <button type="button" id="onboard-next" class="btn btn-primary">${isLast ? "Get Started" : "Next"}</button>
         </div>
       </section>
@@ -224,21 +258,25 @@ export function renderAuthScreen(container) {
       : "";
 
     container.innerHTML = `
-      <section class="card auth-card" aria-labelledby="auth-heading">
-        <h2 id="auth-heading">${mode === "signin" ? "Sign In" : "Create Account"}</h2>
+      <section class="card stack page-enter" aria-labelledby="auth-heading">
+        <div class="auth-brand">
+          ${svgIcon("icon-brand", "auth-brand-icon")}
+          <h2 id="auth-heading">${mode === "signin" ? "Welcome Back" : "Create Account"}</h2>
+          <p class="muted">Your calm, offline-first medicine companion</p>
+        </div>
         ${demoNote}
         <div class="tab-row" role="tablist">
-          <button type="button" class="btn ${mode === "signin" ? "btn-primary" : "btn-secondary"}" data-auth-mode="signin">Sign In</button>
-          <button type="button" class="btn ${mode === "signup" ? "btn-primary" : "btn-secondary"}" data-auth-mode="signup">Sign Up</button>
+          <button type="button" class="btn ${mode === "signin" ? "btn-primary" : "btn-tonal"}" data-auth-mode="signin">Sign In</button>
+          <button type="button" class="btn ${mode === "signup" ? "btn-primary" : "btn-tonal"}" data-auth-mode="signup">Sign Up</button>
         </div>
         <form id="auth-form" class="stack">
-          <div class="field">
+          <div class="field field-float">
+            <input id="auth-email" type="email" required autocomplete="email" placeholder=" " />
             <label for="auth-email">Email</label>
-            <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" />
           </div>
-          <div class="field">
-            <label for="auth-password">Password</label>
-            <input id="auth-password" type="password" required minlength="6" autocomplete="${mode === "signin" ? "current-password" : "new-password"}" placeholder="At least 6 characters" />
+          <div class="field field-float">
+            <input id="auth-password" type="password" required minlength="6" autocomplete="${mode === "signin" ? "current-password" : "new-password"}" placeholder=" " />
+            <label for="auth-password">Password (6+ chars)</label>
           </div>
           ${
             mode === "signup"
@@ -331,6 +369,35 @@ function buildDailyStats(medicines, doseLogs) {
   return { days, overallPct, totalScheduled, totalTaken, logMap };
 }
 
+function statusBadgeHtml(status) {
+  const iconMap = {
+    taken: "icon-check",
+    snoozed: "icon-clock",
+    missed: "icon-x",
+    skipped: "icon-x",
+    due: "icon-clock",
+  };
+  return `<span class="badge badge-${esc(status)}">${svgIcon(iconMap[status] || "icon-clock")}<span>${esc(status.toUpperCase())}</span></span>`;
+}
+
+function animateCountUp(el, targetPct) {
+  if (!el) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) {
+    el.textContent = `${targetPct}%`;
+    return;
+  }
+  const start = performance.now();
+  const duration = 300;
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const val = Math.round(targetPct * (1 - Math.pow(1 - t, 3)));
+    el.textContent = `${val}%`;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 export async function renderTodayView(container, user) {
   renderSkeleton(container, "Loading today's schedule");
 
@@ -363,14 +430,14 @@ export async function renderTodayView(container, user) {
   todayDoses.sort((a, b) => a.time.localeCompare(b.time));
 
   const refillHtml = refillMeds.length
-    ? `<section class="card banner-warn" aria-labelledby="refill-heading">
-        <h2 id="refill-heading">Refill Alerts (${refillMeds.length})</h2>
-        <ul class="stack-sm list-plain">
+    ? `<section class="card banner-warn stack-sm page-enter" aria-labelledby="refill-heading">
+        <h2 id="refill-heading" class="refill-title">${svgIcon("icon-alert")}<span>Refill Alerts (${refillMeds.length})</span></h2>
+        <ul class="list-plain">
           ${refillMeds
             .map(
-              (m) => `<li class="row-between">
-                <span><strong>${esc(m.name)}</strong>: ${m.stockCount} left (min ${m.refillThreshold})</span>
-                <button type="button" class="btn btn-secondary" data-edit-med="${esc(m.id)}">Restock</button>
+              (m) => `<li class="refill-row">
+                <span class="refill-info"><strong>${esc(m.name)}</strong> <span class="muted tabular">${m.stockCount} left (min ${m.refillThreshold})</span></span>
+                <button type="button" class="btn btn-tonal btn-sm refill-restock-btn" data-edit-med="${esc(m.id)}">Restock</button>
               </li>`
             )
             .join("")}
@@ -380,18 +447,23 @@ export async function renderTodayView(container, user) {
 
   const dosesHtml = todayDoses.length
     ? todayDoses
-        .map(
-          ({ med, time, scheduledAt, status }) => `
-        <article class="card dose-card status-${esc(status)}">
-          <div class="row-between">
-            <div>
-              <h3>${esc(med.name)}</h3>
-              <p class="muted">${esc(med.dosage)} • <strong>${formatTime12h(time)}</strong></p>
-              ${med.notes ? `<p class="notes">${esc(med.notes)}</p>` : ""}
+        .map(({ med, time, scheduledAt, status }) => {
+          const [timeMain, timeAmPm] = formatTime12h(time).split(" ");
+          return `
+        <article class="card dose-card status-${esc(status)} stagger-item">
+          <div class="dose-card-grid">
+            <div class="dose-time-col">
+              <span class="dose-time-num">${esc(timeMain)}</span>
+              <span class="dose-time-ampm">${esc(timeAmPm || "")}</span>
             </div>
-            <span class="badge badge-${esc(status)}">${esc(status.toUpperCase())}</span>
+            <div class="dose-meta">
+              <h3>${esc(med.name)}</h3>
+              <p class="muted tabular dose-dosage">${esc(med.dosage)}</p>
+            </div>
+            ${statusBadgeHtml(status)}
           </div>
-          <div class="action-row">
+          ${med.notes ? `<p class="dose-notes">${esc(med.notes)}</p>` : ""}
+          <div class="dose-actions-grid">
             <button
               type="button"
               class="btn btn-primary"
@@ -400,47 +472,64 @@ export async function renderTodayView(container, user) {
               data-scheduled="${esc(scheduledAt)}"
               ${status === "taken" ? "disabled" : ""}
             >
-              ${status === "taken" ? "✓ Taken" : "Taken"}
+              ${svgIcon("icon-check")}
+              <span>Taken</span>
             </button>
             <button
               type="button"
-              class="btn btn-secondary"
+              class="btn btn-tonal"
               data-dose-action="snoozed"
               data-med-id="${esc(med.id)}"
               data-scheduled="${esc(scheduledAt)}"
             >
-              Snooze 10 min
+              ${svgIcon("icon-clock")}
+              <span>Snooze 10 min</span>
             </button>
           </div>
-        </article>`
-        )
+        </article>`;
+        })
         .join("")
-    : `<section class="card">
-        <p>No active doses scheduled for today. Add a medicine or load demo data from your Profile.</p>
-        <div class="action-row">
+    : `<section class="card empty-state page-enter">
+        ${svgIcon("icon-today", "empty-illustration")}
+        <p class="muted">No active doses scheduled for today. Add a medicine or load demo data from your Profile.</p>
+        <div class="action-row" style="width:100%">
           <button type="button" class="btn btn-primary" id="today-add-btn">Add Medicine</button>
-          <button type="button" class="btn btn-secondary" id="today-profile-btn">Go to Profile</button>
+          <button type="button" class="btn btn-tonal" id="today-profile-btn">Go to Profile</button>
         </div>
       </section>`;
 
+  const ringCircumference = 2 * Math.PI * 36;
+  const ringOffset = ringCircumference * (1 - overallPct / 100);
+
   container.innerHTML = `
-    ${refillHtml}
-    <section class="card" aria-labelledby="adherence-heading">
-      <div class="row-between">
-        <div>
-          <h2 id="adherence-heading">7-Day Adherence</h2>
-          <p class="muted">${totalTaken} of ${totalScheduled} scheduled doses taken</p>
+    <div class="stack page-enter">
+      ${refillHtml}
+      <section class="card" aria-labelledby="adherence-heading">
+        <div class="adherence-header">
+          <div>
+            <h2 id="adherence-heading">7-Day Adherence</h2>
+            <p class="muted tabular">${totalTaken} of ${totalScheduled} scheduled doses taken</p>
+          </div>
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 88 88" aria-hidden="true">
+              <circle class="ring-track" cx="44" cy="44" r="36"></circle>
+              <circle class="ring-progress" cx="44" cy="44" r="36"
+                stroke-dasharray="${ringCircumference.toFixed(1)}"
+                stroke-dashoffset="${ringOffset.toFixed(1)}"></circle>
+            </svg>
+            <span id="adherence-pct-label" class="ring-label">0%</span>
+          </div>
         </div>
-        <div class="big-stat">${overallPct}%</div>
-      </div>
-      <canvas id="adherence-canvas" aria-label="Weekly adherence bar chart"></canvas>
-    </section>
-    <section class="stack" aria-labelledby="today-doses-heading">
-      <h2 id="today-doses-heading">Today's Doses</h2>
-      ${dosesHtml}
-    </section>
+        <canvas id="adherence-canvas" aria-label="Weekly adherence bar chart"></canvas>
+      </section>
+      <section class="stack ${todayDoses.length > 15 ? "long-list" : ""}" aria-labelledby="today-doses-heading">
+        <h2 id="today-doses-heading">Today's Doses</h2>
+        ${dosesHtml}
+      </section>
+    </div>
   `;
 
+  animateCountUp(container.querySelector("#adherence-pct-label"), overallPct);
   const { drawAdherenceChart } = await import("./chart.js");
   drawAdherenceChart(container.querySelector("#adherence-canvas"), days);
 
@@ -451,18 +540,49 @@ export async function renderTodayView(container, user) {
   });
 
   container.querySelectorAll("[data-dose-action]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+    btn.addEventListener("click", () => {
       const action = btn.getAttribute("data-dose-action");
       const medicineId = btn.getAttribute("data-med-id");
       const scheduledAt = btn.getAttribute("data-scheduled");
-      try {
-        await logDose(user.uid, { medicineId, scheduledAt, status: action });
-        showToast(action === "taken" ? "Dose marked as taken." : "Snoozed for 10 minutes.");
-        await renderTodayView(container, user);
-      } catch (err) {
-        console.error("Dose action failed:", err);
-        showToast("Could not update dose status.");
+      const card = btn.closest(".dose-card");
+
+      // Synchronously update the tapped card in place for zero-lag feedback
+      if (card) {
+        const oldBadge = card.querySelector(".badge");
+        if (oldBadge) {
+          oldBadge.outerHTML = statusBadgeHtml(action);
+        }
+        card.className = `card dose-card status-${action} pulse-success`;
+        const takenBtn = card.querySelector('[data-dose-action="taken"]');
+        if (takenBtn && action === "taken") {
+          takenBtn.disabled = true;
+          takenBtn.classList.add("taken-pop");
+        }
       }
+      showToast(action === "taken" ? "Dose marked as taken." : "Snoozed for 10 minutes.");
+
+      logDose(user.uid, { medicineId, scheduledAt, status: action })
+        .then(() => {
+          // Update adherence summary label/ring in place without full DOM rebuild
+          if (action === "taken") {
+            const pctEl = container.querySelector("#adherence-pct-label");
+            const subEl = container.querySelector("#adherence-heading")?.nextElementSibling;
+            if (pctEl && subEl && totalScheduled > 0) {
+              const newTaken = Math.min(totalScheduled, totalTaken + 1);
+              const newPct = Math.round((newTaken / totalScheduled) * 100);
+              subEl.textContent = `${newTaken} of ${totalScheduled} scheduled doses taken`;
+              pctEl.textContent = `${newPct}%`;
+              const ring = container.querySelector(".ring-progress");
+              if (ring) {
+                ring.setAttribute("stroke-dashoffset", (ringCircumference * (1 - newPct / 100)).toFixed(1));
+              }
+            }
+          }
+        })
+        .catch((err) => {
+          console.error("Dose action failed:", err);
+          showToast("Could not update dose status.");
+        });
     });
   });
 }
@@ -488,12 +608,13 @@ export async function renderMedicinesView(container, user, params = null) {
     const listEl = container.querySelector("#meds-list");
     if (!filtered.length) {
       listEl.innerHTML = medicines.length
-        ? `<section class="card"><p>No medicines match your search or filter.</p></section>`
-        : `<section class="card stack">
-            <p>You have not added any medicines yet.</p>
-            <div class="action-row">
+        ? `<section class="card empty-state"><p class="muted">No medicines match your search or filter.</p></section>`
+        : `<section class="card empty-state">
+            ${svgIcon("icon-meds", "empty-illustration")}
+            <p class="muted">You have not added any medicines yet.</p>
+            <div class="action-row" style="width:100%">
               <button type="button" class="btn btn-primary" id="empty-add-med">Add Medicine</button>
-              <button type="button" class="btn btn-secondary" id="empty-go-profile">Load Demo Data</button>
+              <button type="button" class="btn btn-tonal" id="empty-go-profile">Load Demo Data</button>
             </div>
           </section>`;
       listEl.querySelector("#empty-add-med")?.addEventListener("click", () => navigate("add"));
@@ -501,26 +622,23 @@ export async function renderMedicinesView(container, user, params = null) {
       return;
     }
 
+    listEl.classList.toggle("long-list", filtered.length > 15);
     listEl.innerHTML = filtered
       .map((m) => {
         const isLow = Number(m.stockCount) <= Number(m.refillThreshold);
         const timesLabel = (m.times || []).map(formatTime12h).join(", ") || "No times set";
         return `
-          <article class="card">
-            <div class="row-between">
-              <div>
-                <h3>${esc(m.name)}</h3>
-                <p class="muted">${esc(m.dosage)} • ${esc(timesLabel)}</p>
-                <p class="muted">Stock: <strong>${m.stockCount}</strong> (Refill at ${m.refillThreshold})</p>
-              </div>
-              <div class="badge-col">
-                <span class="badge ${m.active ? "badge-taken" : "badge-missed"}">${m.active ? "ACTIVE" : "PAUSED"}</span>
-                ${isLow ? `<span class="badge badge-snoozed">LOW STOCK</span>` : ""}
-              </div>
+          <article class="card med-card stack-sm stagger-item">
+            <h3>${esc(m.name)}</h3>
+            <p class="muted tabular">${esc(m.dosage)} • ${esc(timesLabel)}</p>
+            <p class="muted tabular">Stock: <strong>${m.stockCount}</strong> (Refill at ${m.refillThreshold})</p>
+            <div class="chip-row-inline">
+              ${isLow ? `<span class="badge badge-snoozed">${svgIcon("icon-alert")}<span>LOW STOCK</span></span>` : ""}
+              <span class="badge ${m.active ? "badge-taken" : "badge-missed"}">${m.active ? "ACTIVE" : "PAUSED"}</span>
             </div>
-            <div class="action-row">
-              <button type="button" class="btn btn-secondary" data-edit="${esc(m.id)}">Edit</button>
-              <button type="button" class="btn btn-danger" data-delete="${esc(m.id)}" data-name="${esc(m.name)}">Delete</button>
+            <div class="med-actions-grid">
+              <button type="button" class="btn btn-tonal" data-edit="${esc(m.id)}">${svgIcon("icon-edit")}<span>Edit</span></button>
+              <button type="button" class="btn btn-danger" data-delete="${esc(m.id)}" data-name="${esc(m.name)}">${svgIcon("icon-trash")}<span>Delete</span></button>
             </div>
           </article>
         `;
@@ -549,22 +667,24 @@ export async function renderMedicinesView(container, user, params = null) {
   };
 
   container.innerHTML = `
-    <section class="card stack">
-      <div class="row-between">
-        <h2>Medicines</h2>
-        <button type="button" class="btn btn-primary" id="meds-add-btn">+ Add</button>
-      </div>
-      <div class="field">
-        <label for="meds-search">Search medicines</label>
-        <input id="meds-search" type="search" placeholder="Search by name or dosage…" />
-      </div>
-      <div class="chip-row" role="group" aria-label="Filter medicines">
-        <button type="button" class="btn chip ${filter === "all" ? "active" : ""}" data-filter="all" aria-pressed="${filter === "all"}">All</button>
-        <button type="button" class="btn chip ${filter === "active" ? "active" : ""}" data-filter="active" aria-pressed="${filter === "active"}">Active</button>
-        <button type="button" class="btn chip ${filter === "low" ? "active" : ""}" data-filter="low" aria-pressed="${filter === "low"}">Low stock</button>
-      </div>
-    </section>
-    <section id="meds-list" class="stack"></section>
+    <div class="stack page-enter">
+      <section class="card stack">
+        <div class="row-between">
+          <h2>Medicines</h2>
+          <button type="button" class="btn btn-primary" id="meds-add-btn">${svgIcon("icon-add")}<span>Add</span></button>
+        </div>
+        <div class="field">
+          <label for="meds-search">${svgIcon("icon-search")} Search medicines</label>
+          <input id="meds-search" type="search" placeholder="Search by name or dosage…" />
+        </div>
+        <div class="chip-row" role="group" aria-label="Filter medicines">
+          <button type="button" class="btn chip ${filter === "all" ? "active" : ""}" data-filter="all" aria-pressed="${filter === "all"}">All</button>
+          <button type="button" class="btn chip ${filter === "active" ? "active" : ""}" data-filter="active" aria-pressed="${filter === "active"}">Active</button>
+          <button type="button" class="btn chip ${filter === "low" ? "active" : ""}" data-filter="low" aria-pressed="${filter === "low"}">Low stock</button>
+        </div>
+      </section>
+      <section id="meds-list" class="stack"></section>
+    </div>
   `;
 
   container.querySelector("#meds-add-btn").addEventListener("click", () => navigate("add"));
@@ -610,14 +730,14 @@ export async function renderAddView(container, user, params) {
       : ["08:00"];
 
   container.innerHTML = `
-    <section class="card stack">
+    <section class="card stack page-enter">
       <h2>${existing ? "Edit Medicine" : "Add Medicine"}</h2>
       <form id="med-form" class="stack">
         <div class="field">
           <label for="med-name">Medicine Name</label>
           <div class="input-with-btn">
             <input id="med-name" type="text" required value="${esc(existing?.name || prefillName)}" placeholder="e.g., Amlodipine" />
-            <button type="button" id="voice-name-btn" class="btn btn-secondary" aria-label="Speak medicine name">🎤 Mic</button>
+            <button type="button" id="voice-name-btn" class="btn btn-tonal mic-btn" aria-label="Speak medicine name">${svgIcon("icon-mic")}</button>
           </div>
         </div>
         <div class="field">
@@ -627,13 +747,13 @@ export async function renderAddView(container, user, params) {
         <div class="field">
           <label>Reminder Times</label>
           <div id="times-list" class="stack-sm"></div>
-          <button type="button" id="add-time-btn" class="btn btn-secondary">+ Add Time</button>
+          <button type="button" id="add-time-btn" class="btn btn-tonal">${svgIcon("icon-add")}<span>Add Time</span></button>
         </div>
         <div class="field">
           <label for="med-notes">Notes</label>
           <div class="input-with-btn">
             <textarea id="med-notes" rows="3" placeholder="e.g., Take after breakfast">${esc(existing?.notes || "")}</textarea>
-            <button type="button" id="voice-notes-btn" class="btn btn-secondary" aria-label="Speak notes">🎤 Mic</button>
+            <button type="button" id="voice-notes-btn" class="btn btn-tonal mic-btn" aria-label="Speak notes">${svgIcon("icon-mic")}</button>
           </div>
         </div>
         <div class="grid-2">
@@ -647,13 +767,13 @@ export async function renderAddView(container, user, params) {
           </div>
         </div>
         <label class="checkbox-row">
-          <input id="med-active" type="checkbox" ${existing ? (existing.active ? "checked" : "") : "checked"} />
           <span>Active medicine</span>
+          <input id="med-active" type="checkbox" ${existing ? (existing.active ? "checked" : "") : "checked"} />
         </label>
         <p id="med-form-error" class="error-text" role="alert" hidden></p>
         <div class="action-row">
           <button type="submit" id="save-med-btn" class="btn btn-primary">${existing ? "Save Changes" : "Save Medicine"}</button>
-          <button type="button" id="cancel-med-btn" class="btn btn-secondary">Cancel</button>
+          <button type="button" id="cancel-med-btn" class="btn btn-tonal">Cancel</button>
         </div>
       </form>
     </section>
@@ -702,19 +822,25 @@ export async function renderAddView(container, user, params) {
     if (!text) return;
     if (field === "name") {
       const nameInput = document.getElementById("med-name");
-      if (nameInput) nameInput.value = text;
+      if (nameInput) {
+        nameInput.value = text;
+        nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
     } else if (field === "notes") {
       const notesInput = document.getElementById("med-notes");
-      if (notesInput) notesInput.value = text;
+      if (notesInput) {
+        notesInput.value = text;
+        notesInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
     }
   };
 
-  container.querySelector("#voice-name-btn").addEventListener("click", () => {
-    triggerVoice("name");
+  container.querySelector("#voice-name-btn").addEventListener("click", (e) => {
+    triggerVoice("name", e.currentTarget);
   });
 
-  container.querySelector("#voice-notes-btn").addEventListener("click", () => {
-    triggerVoice("notes");
+  container.querySelector("#voice-notes-btn").addEventListener("click", (e) => {
+    triggerVoice("notes", e.currentTarget);
   });
 
   container.querySelector("#cancel-med-btn").addEventListener("click", () => navigate("medicines"));
@@ -775,17 +901,20 @@ function formatProposedAction(action) {
 
 export function renderAssistantView(container, user) {
   const examplePrompt = "I have BP and diabetes meds, make a simple schedule and precautions";
+  container.replaceChildren();
 
   container.innerHTML = `
     <section class="card stack">
-      <h2>Medicine Assistant</h2>
+      <h2>AI Assistant</h2>
 
       <div class="stack-sm">
-        <button type="button" id="example-prompt-btn" class="btn btn-secondary">
-          Try example: "${examplePrompt}"
+        <button type="button" id="example-prompt-btn" class="btn btn-tonal btn-quick-wrap">
+          ${svgIcon("icon-assistant")}
+          <span>Try example: "${examplePrompt}"</span>
         </button>
-        <button type="button" id="summarize-week-btn" class="btn btn-secondary">
-          Summarize my week
+        <button type="button" id="summarize-week-btn" class="btn btn-tonal btn-quick-wrap">
+          ${svgIcon("icon-today")}
+          <span>Summarize my week</span>
         </button>
       </div>
 
@@ -794,7 +923,7 @@ export function renderAssistantView(container, user) {
           <label for="assistant-prompt">How can I help with your schedule?</label>
           <div class="input-with-btn">
             <textarea id="assistant-prompt" rows="3" required placeholder="Describe your medicines or ask a schedule question…"></textarea>
-            <button type="button" id="assistant-voice-btn" class="btn btn-secondary" aria-label="Speak your question">🎤 Mic</button>
+            <button type="button" id="assistant-voice-btn" class="btn btn-tonal mic-btn" aria-label="Speak your question">${svgIcon("icon-mic")}</button>
           </div>
         </div>
         <button type="submit" class="btn btn-primary">Ask Assistant</button>
@@ -802,7 +931,8 @@ export function renderAssistantView(container, user) {
     </section>
 
     <div id="assistant-output" class="stack">
-      <section class="card stack-sm">
+      <section class="card empty-state">
+        ${svgIcon("icon-assistant", "empty-illustration")}
         <h3>Ready to Help</h3>
         <p class="muted">Ask a question above, tap the example prompt, or tap <strong>Summarize my week</strong> to prepare an update for your caregiver.</p>
       </section>
@@ -818,7 +948,10 @@ export function renderAssistantView(container, user) {
 
   window.onVoiceResult = async (field, text) => {
     if (field !== "assistant" || !text) return;
-    if (promptEl) promptEl.value = text;
+    if (promptEl) {
+      promptEl.value = text;
+      promptEl.dispatchEvent(new Event("input", { bubbles: true }));
+    }
 
     if (text.trim().toLowerCase().startsWith("add")) {
       outputEl.innerHTML = `<section class="card"><p>Parsing medicine details from voice…</p></section>`;
@@ -842,19 +975,19 @@ export function renderAssistantView(container, user) {
     promptEl.focus();
   });
 
-  container.querySelector("#assistant-voice-btn").addEventListener("click", () => {
-    triggerVoice("assistant");
+  container.querySelector("#assistant-voice-btn").addEventListener("click", (e) => {
+    triggerVoice("assistant", e.currentTarget);
   });
 
   container.querySelector("#summarize-week-btn").addEventListener("click", async () => {
-    outputEl.innerHTML = `<section class="card"><p>Summarizing your last 7 days…</p></section>`;
+    renderSkeleton(outputEl, "Summarizing your last 7 days");
     const res = await summarizeWeek(user.uid);
     outputEl.innerHTML = `
-      <article class="card stack">
+      <article class="card stack page-enter">
         <h3>Weekly Adherence Summary</h3>
         <p>${esc(res.summary).replace(/\n/g, "<br/>")}</p>
         ${res.note ? `<p class="muted">${esc(res.note)}</p>` : ""}
-        <button type="button" id="copy-summary-btn" class="btn btn-secondary">Copy Summary for Caregiver</button>
+        <button type="button" id="copy-summary-btn" class="btn btn-tonal">Copy Summary for Caregiver</button>
       </article>
     `;
     outputEl.querySelector("#copy-summary-btn")?.addEventListener("click", async () => {
@@ -872,7 +1005,13 @@ export function renderAssistantView(container, user) {
     const goal = promptEl.value.trim();
     if (!goal) return;
 
-    outputEl.innerHTML = `<section class="card"><p>Thinking (bounded 2-step plan)…</p></section>`;
+    outputEl.innerHTML = `
+      <div class="chat-bubble-user">${esc(goal)}</div>
+      <section class="card stack" aria-busy="true">
+        <div class="skeleton"></div>
+        <div class="skeleton skeleton-lg"></div>
+      </section>
+    `;
     const result = await runAssistantPlan(user.uid, goal);
 
     if (!result.ok) {
@@ -891,7 +1030,7 @@ export function renderAssistantView(container, user) {
     );
 
     const suggestionsHtml = suggestions?.length
-      ? `<section class="card stack">
+      ? `<section class="card suggestion-card stack">
           <h3>Suggestions (for information only)</h3>
           <ul class="stack list-plain">
             ${suggestions
@@ -910,7 +1049,7 @@ export function renderAssistantView(container, user) {
 
     const warningsHtml = warnings.length
       ? `<section class="card banner-warn stack-sm">
-          <h3>Warnings & Precautions</h3>
+          <h3>${svgIcon("icon-alert")} Warnings & Precautions</h3>
           <ul class="stack-sm list-plain">
             ${warnings.map((w) => `<li>• ${esc(w)}</li>`).join("")}
           </ul>
@@ -918,29 +1057,30 @@ export function renderAssistantView(container, user) {
       : "";
 
     const actionsHtml = editableActions.length
-      ? `<section class="card stack">
+      ? `<section class="card proposed-card stack">
           <h3>Proposed Actions (Review Before Saving)</h3>
           <div id="proposed-actions-list" class="stack-sm">
             ${editableActions
               .map(
                 (act, idx) => `
               <label class="checkbox-row">
-                <input type="checkbox" class="proposed-action-cb" data-action-idx="${idx}" checked />
                 <span>${esc(formatProposedAction(act))}</span>
+                <input type="checkbox" class="proposed-action-cb" data-action-idx="${idx}" checked />
               </label>`
               )
               .join("")}
           </div>
-          <button type="button" id="approve-actions-btn" class="btn btn-primary">Approve selected</button>
+          <button type="button" id="approve-actions-btn" class="btn btn-primary">${svgIcon("icon-check")}<span>Approve selected</span></button>
         </section>`
       : "";
 
     outputEl.innerHTML = `
-      <section class="card stack-sm">
+      <div class="chat-bubble-user">${esc(goal)}</div>
+      <section class="card stack-sm stagger-item">
         <h3>Summary</h3>
         <p>${esc(summary)}</p>
       </section>
-      <section class="card stack-sm">
+      <section class="card stack-sm stagger-item">
         <h3>Why this plan</h3>
         <p>${esc(reasoning)}</p>
       </section>
@@ -989,66 +1129,75 @@ export async function renderProfileView(container, user) {
   const isDebug = Boolean(window.Native?.isDebugBuild?.());
 
   container.innerHTML = `
-    <section class="card stack">
-      <h2>Profile & Settings</h2>
-      <p><strong>Signed in as:</strong> ${esc(user.email || "Offline User")}</p>
-      <p class="muted">Storage: ${isUsingLocalFallback() ? "Local Offline Store (Demo)" : "Cloud Firestore + Offline IndexedDB"}</p>
-
-      <div class="field">
-        <label for="profile-role">Account Role</label>
-        <div class="input-with-btn">
-          <select id="profile-role">
-            <option value="patient" ${profile.role === "patient" ? "selected" : ""}>Patient</option>
-            <option value="caregiver" ${profile.role === "caregiver" ? "selected" : ""}>Caregiver</option>
-          </select>
-          <button type="button" id="save-role-btn" class="btn btn-primary">Save</button>
+    <div class="stack page-enter">
+      <section class="settings-group">
+        <div class="settings-row stack-sm">
+          <h2>Profile & Settings</h2>
+          <p class="muted"><strong>${esc(user.email || "Offline User")}</strong></p>
         </div>
-      </div>
-
-      ${
-        hasNativeLock
-          ? `<label class="checkbox-row">
-              <input id="caregiver-lock-toggle" type="checkbox" ${lockEnabled ? "checked" : ""} />
-              <span>Caregiver lock (require unlock on launch / resume)</span>
-            </label>`
-          : ""
-      }
-
-      <div class="field stack-sm">
-        <h3>Timing</h3>
-        <label class="checkbox-row">
-          <input id="refill-enabled-toggle" type="checkbox" ${refill.refillEnabled ? "checked" : ""} />
-          <span>Refill reminder</span>
-        </label>
-        <label for="refill-time-input">Refill reminder time (<span id="refill-time-12h">${esc(formatTime12h(refill.refillTime))}</span>)</label>
-        <div class="input-with-btn">
-          <input id="refill-time-input" type="time" value="${esc(refill.refillTime)}" />
-          <button type="button" id="save-refill-btn" class="btn btn-primary">Save</button>
+        <div class="settings-row field">
+          <label for="profile-role">Account Role</label>
+          <div class="input-with-btn">
+            <select id="profile-role">
+              <option value="patient" ${profile.role === "patient" ? "selected" : ""}>Patient</option>
+              <option value="caregiver" ${profile.role === "caregiver" ? "selected" : ""}>Caregiver</option>
+            </select>
+            <button type="button" id="save-role-btn" class="btn btn-primary btn-sm">Save</button>
+          </div>
         </div>
-        <button type="button" id="reset-refill-btn" class="btn btn-secondary">Reset to 9:00 AM</button>
         ${
-          isDebug
-            ? `<button type="button" id="test-refill-notif-btn" class="btn btn-secondary">Test refill notification now</button>`
+          hasNativeLock
+            ? `<div class="settings-row">
+                <label class="checkbox-row">
+                  <span>Caregiver lock (require unlock on launch / resume)</span>
+                  <input id="caregiver-lock-toggle" type="checkbox" ${lockEnabled ? "checked" : ""} />
+                </label>
+              </div>`
             : ""
         }
-      </div>
+      </section>
 
-      <div class="field">
-        <label>Display Theme</label>
-        <div class="action-row">
-          <button type="button" id="theme-light-btn" class="btn ${currentTheme === "light" ? "btn-primary" : "btn-secondary"}">☀️ Light</button>
-          <button type="button" id="theme-dark-btn" class="btn ${currentTheme === "dark" ? "btn-primary" : "btn-secondary"}">🌙 Dark</button>
+      <section class="settings-group">
+        <div class="settings-row stack-sm">
+          <h3>Timing</h3>
+          <label class="checkbox-row">
+            <span>Refill reminder</span>
+            <input id="refill-enabled-toggle" type="checkbox" ${refill.refillEnabled ? "checked" : ""} />
+          </label>
         </div>
-      </div>
+        <div class="settings-row stack-sm">
+          <label for="refill-time-input">Refill reminder time (<span id="refill-time-12h" class="tabular">${esc(formatTime12h(refill.refillTime))}</span>)</label>
+          <div class="input-with-btn">
+            <input id="refill-time-input" type="time" value="${esc(refill.refillTime)}" />
+            <button type="button" id="save-refill-btn" class="btn btn-primary btn-sm">Save</button>
+          </div>
+          <button type="button" id="reset-refill-btn" class="btn btn-tonal">Reset to 9:00 AM</button>
+          ${
+            isDebug
+              ? `<button type="button" id="test-refill-notif-btn" class="btn btn-tonal">Test refill notification now</button>`
+              : ""
+          }
+        </div>
+      </section>
 
-      <div class="field">
-        <label>Sample Data</label>
-        <button type="button" id="seed-demo-btn" class="btn btn-secondary">Load demo data</button>
-        <p id="seed-demo-status" class="muted" aria-live="polite"></p>
-      </div>
-
-      <button type="button" id="signout-btn" class="btn btn-danger">Sign Out</button>
-    </section>
+      <section class="settings-group">
+        <div class="settings-row field">
+          <label>Display Theme</label>
+          <div class="action-row">
+            <button type="button" id="theme-light-btn" class="btn ${currentTheme === "light" ? "btn-primary" : "btn-tonal"}">${svgIcon("icon-sun")}<span>Light</span></button>
+            <button type="button" id="theme-dark-btn" class="btn ${currentTheme === "dark" ? "btn-primary" : "btn-tonal"}">${svgIcon("icon-moon")}<span>Dark</span></button>
+          </div>
+        </div>
+        <div class="settings-row field">
+          <label>Sample Data</label>
+          <button type="button" id="seed-demo-btn" class="btn btn-tonal">Load demo data</button>
+          <p id="seed-demo-status" class="muted" aria-live="polite"></p>
+        </div>
+        <div class="settings-row">
+          <button type="button" id="signout-btn" class="btn btn-danger" style="width:100%">Sign Out</button>
+        </div>
+      </section>
+    </div>
   `;
 
   container.querySelector("#caregiver-lock-toggle")?.addEventListener("change", (e) => {

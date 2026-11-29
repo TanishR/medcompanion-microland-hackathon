@@ -31,14 +31,20 @@ export function initRouter(onRouteChange) {
 }
 
 function updateNavHighlight(activeRoute) {
-  const links = document.querySelectorAll("[data-nav-route]");
-  for (const link of links) {
+  const links = [...document.querySelectorAll("[data-nav-route]")];
+  let activeIdx = 0;
+  links.forEach((link, idx) => {
     const isMatch = link.getAttribute("data-nav-route") === activeRoute;
     link.classList.toggle("active", isMatch);
     if (isMatch) {
+      activeIdx = idx;
       link.setAttribute("aria-current", "page");
     } else {
       link.removeAttribute("aria-current");
     }
+  });
+  const pill = document.getElementById("nav-pill");
+  if (pill) {
+    pill.style.transform = `translateX(${activeIdx * 100}%)`;
   }
 }

@@ -1,0 +1,228 @@
+/* Auth & Onboarding */
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+}
+
+.auth-brand-icon {
+  width: 64px;
+  height: 64px;
+  color: var(--accent);
+}
+
+.onboarding-slide {
+  min-height: 62dvh;
+  justify-content: space-between;
+  text-align: center;
+  align-items: center;
+}
+
+.onboarding-illustration {
+  width: 120px;
+  height: 120px;
+  color: var(--accent);
+  margin: var(--space-4) auto;
+}
+
+.onboarding-dots {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  transition: transform var(--dur-med) var(--ease-out), background-color var(--dur-med) ease;
+}
+
+.dot.active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.25);
+}
+
+/* Today Adherence Ring + Chart */
+.adherence-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.ring-wrap {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-svg {
+  width: 88px;
+  height: 88px;
+  transform: rotate(-90deg);
+}
+
+.ring-track {
+  fill: none;
+  stroke: var(--surface-2);
+  stroke-width: 8;
+}
+
+.ring-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 500ms var(--ease-out);
+}
+
+.ring-label {
+  position: absolute;
+  font-size: var(--text-lg);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+#adherence-canvas {
+  width: 100%;
+  height: 190px;
+  display: block;
+  margin-top: var(--space-4);
+}
+
+/* Refill Alerts */
+.refill-title {
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.refill-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.refill-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.refill-info {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+}
+
+.refill-restock-btn {
+  min-width: 92px;
+  width: auto;
+}
+
+/* Dose Card */
+.dose-card-grid {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+
+.dose-time-col {
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+}
+
+.dose-time-num {
+  font-size: 20px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.dose-time-ampm {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.dose-meta {
+  min-width: 0;
+}
+
+.dose-meta h3,
+.dose-dosage {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dose-dosage {
+  font-size: 15px;
+}
+
+.dose-notes {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-top: 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dose-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* Assistant Chat */
+.btn-quick-wrap {
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 8px;
+  height: auto;
+  padding: 12px 16px;
+}
+
+.chat-bubble-user {
+  align-self: flex-end;
+  background-color: var(--accent);
+  color: var(--accent-text);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--space-1) var(--radius-lg);
+  max-width: 90%;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-card {
+  border-left: 4px solid var(--accent);
+}
+
+.proposed-card {
+  border-left: 4px solid var(--success);
+}

@@ -22,6 +22,18 @@ let stopRouter = null;
 
 applyTheme(getSavedTheme());
 
+async function loadSvgSprite() {
+  try {
+    const res = await fetch("icons/sprite.svg");
+    if (!res.ok) return;
+    const svgText = await res.text();
+    const host = document.getElementById("svg-sprite-host");
+    if (host) host.innerHTML = svgText;
+  } catch {
+    // Ignore if sprite cannot be fetched
+  }
+}
+
 window.onNativeLogs = async (logsInput) => {
   if (!currentUser) return;
   const logs = typeof logsInput === "string" ? JSON.parse(logsInput) : logsInput;
@@ -115,7 +127,8 @@ async function startApp() {
   });
 }
 
-function boot() {
+async function boot() {
+  await loadSvgSprite();
   if (!hasCompletedOnboarding()) {
     navEl.hidden = true;
     renderOnboarding(mainEl, startApp);
